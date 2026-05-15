@@ -409,15 +409,15 @@ function render() {
         </div>
         <div class="score-ctrl">
           <div style="display:flex; flex-direction:column; gap:5px">
-            <button class="btn-s" onclick="updateScore(${i}, 0, 1)">+</button>
-            <button class="btn-s" style="opacity:0.2" onclick="updateScore(${i}, 0, -1)">-</button>
+            <button class="btn-s" style="${m.score[0] === pts.length - 1 ? 'opacity:0.2' : ''}" onclick="updateScore(${i}, 0, 1)">+</button>
+            <button class="btn-s" style="${m.score[0] === 0 ? 'opacity:0.2' : ''}" onclick="updateScore(${i}, 0, -1)">-</button>
           </div>
           <div class="score-val">${pts[m.score[0]]}</div>
           <div style="color:var(--text3); font-size:20px">:</div>
           <div class="score-val">${pts[m.score[1]]}</div>
           <div style="display:flex; flex-direction:column; gap:5px">
-            <button class="btn-s" onclick="updateScore(${i}, 1, 1)">+</button>
-            <button class="btn-s" style="opacity:0.2" onclick="updateScore(${i}, 1, -1)">-</button>
+            <button class="btn-s" style="${m.score[1] === pts.length - 1 ? 'opacity:0.2' : ''}" onclick="updateScore(${i}, 1, 1)">+</button>
+            <button class="btn-s" style="${m.score[1] === 0 ? 'opacity:0.2' : ''}" onclick="updateScore(${i}, 1, -1)">-</button>
           </div>
         </div>
       </div>
@@ -446,6 +446,37 @@ function render() {
 }
 
 render();
+
+// ── Cross-tab sync ─────────────────────────────────────────────────────────
+// The `storage` event fires in every OTHER tab/window that shares the origin.
+// BroadcastChannel also covers same-origin tabs in modern browsers.
+const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('padel_sync') : null;
+
+function syncFromStorage() {
+  const fresh = localStorage.getItem('padel_v12');
+  if (fresh) {
+    try { data = JSON.parse(fresh); } catch(e) {}
+  }
+  render();
+}
+
+// Fired in OTHER tabs when this tab calls localStorage.setItem
+window.addEventListener('storage', (e) => {
+  if (e.key === 'padel_v12') syncFromStorage();
+});
+
+// BroadcastChannel catches changes in the SAME tab context (e.g. iframes)
+// and acts as an extra safety net for same-origin pages
+if (bc) {
+  bc.onmessage = () => syncFromStorage();
+}
+
+// Patch save() to also broadcast after writing
+const _save = save;
+save = function() {
+  _save();
+  if (bc) bc.postMessage('update');
+};
 </script>
 </body>
 </html>
